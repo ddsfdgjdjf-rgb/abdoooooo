@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>لوحة تحكم حجز القاعات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --navy-950:#0B2A4A; --navy-900:#155DBA; --navy-700:#2E77D6; --navy-500:#5B9AE8; --navy-100:#EAF3FF;
+    --white:#FFFFFF; --amber:#5B9AE8; --amber-soft:#EAF3FF; --green:#1E7A4C; --green-soft:#E4F3EA;
+    --red:#B23A3A; --red-soft:#FBE7E7; --text-muted:#6B7A90; --line:#DCE7F5; --radius:14px;
+    --shadow: 0 10px 30px -12px rgba(21,93,186,0.18);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{font-family:'IBM Plex Sans Arabic', sans-serif;background:var(--white);color:var(--navy-950);min-height:100vh;}
+  h1,h2,h3{font-family:'Cairo',sans-serif;}
+  button{font-family:inherit;cursor:pointer;}
+  input,select,textarea{font-family:inherit;}
+
+  .board-header{
+    background:var(--white); color:var(--navy-950); padding:20px 28px;
+    display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px;
+    border-bottom:2px solid var(--navy-100);
+  }
+  .board-brand{display:flex;align-items:center;gap:14px;}
+  .board-dot{width:10px;height:10px;border-radius:50%;background:var(--navy-500);box-shadow:0 0 0 4px rgba(91,154,232,0.22);}
+  .board-title{font-weight:800;font-size:1.3rem;color:var(--navy-950);}
+  .board-sub{font-size:.76rem;color:var(--text-muted);}
+  .icon-btn{
+    background:transparent;border:1.5px solid var(--line);color:var(--navy-900);
+    padding:8px 14px;border-radius:10px;font-size:.85rem;
+  }
+  .icon-btn:hover{background:var(--navy-100);border-color:var(--navy-500);}
+
+  .login-wrap{
+    min-height:calc(100vh - 90px); display:flex; align-items:center; justify-content:center; padding:24px;
+    background: radial-gradient(circle at 15% 20%, var(--navy-100) 0%, transparent 45%), radial-gradient(circle at 85% 80%, var(--navy-100) 0%, transparent 45%);
+  }
+  .login-card{
+    background:var(--white); border:1px solid var(--line); border-radius:20px; box-shadow:var(--shadow);
+    padding:40px 36px; width:100%; max-width:420px;
+  }
+  .login-eyebrow{color:var(--amber);font-weight:700;font-size:.8rem;letter-spacing:1px;margin-bottom:6px;}
+  .login-card h2{margin:0 0 6px;font-size:1.5rem;}
+  .login-card p{color:var(--text-muted);margin:0 0 24px;font-size:.9rem;}
+  .field{margin-bottom:16px;}
+  .field label{display:block;font-size:.82rem;font-weight:600;color:var(--navy-700);margin-bottom:6px;}
+  .field-input{
+    width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:10px;
+    font-size:16px;outline:none;background:#FAFBFD;
+  }
+  .field-input:focus{border-color:var(--navy-500);background:var(--white);box-shadow:0 0 0 3px rgba(42,76,130,0.12);}
+  .primary-btn{
+    width:100%;background:var(--navy-900);color:var(--white);border:none;padding:14px;
+    border-radius:10px;font-weight:700;font-size:1rem;margin-top:6px;
+  }
+  .primary-btn:hover{background:var(--navy-700);}
+  .primary-btn:disabled{background:#9AA7BC;cursor:not-allowed;}
+  .btn-secondary{
+    flex:1;background:var(--white);border:1.5px solid var(--line);color:var(--navy-900);
+    padding:12px;border-radius:10px;font-weight:600;
+  }
+  .error-text{color:var(--red);font-size:.82rem;margin-top:8px;}
+
+  .main{max-width:1100px;margin:0 auto;padding:26px 20px 60px;display:none;}
+  .panel-card{
+    background:var(--white);border:1px solid var(--line);border-radius:16px;
+    padding:22px 20px;box-shadow:0 2px 12px -6px rgba(21,93,186,0.10);margin-bottom:20px;
+  }
+  .panel-card h3{margin:0 0 4px;font-size:1.1rem;}
+  .panel-sub{color:var(--text-muted);font-size:.85rem;margin-bottom:16px;}
+  .action-row{display:flex;gap:10px;flex-wrap:wrap;}
+  .action-row button{flex:1;min-width:140px;}
+
+  .admin-table{width:100%;border-collapse:collapse;margin-top:10px;font-size:.82rem;}
+  .admin-table th{text-align:right;color:var(--text-muted);font-weight:600;padding:8px 6px;border-bottom:2px solid var(--line);font-size:.75rem;}
+  .admin-table td{padding:9px 6px;border-bottom:1px solid var(--line);}
+  .admin-empty{padding:30px;text-align:center;color:var(--text-muted);}
+  .pill-del{background:var(--red-soft);color:var(--red);border:none;padding:6px 10px;border-radius:8px;font-size:.75rem;font-weight:600;}
+  .pill-edit{background:var(--navy-100);color:var(--navy-700);border:none;padding:6px 10px;border-radius:8px;font-size:.75rem;font-weight:600;margin-left:6px;}
+
+  .overlay{position:fixed;inset:0;background:rgba(8,20,38,0.55);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50;}
+  .modal{background:var(--white);border-radius:18px;width:100%;max-width:460px;padding:26px 24px;box-shadow:0 25px 60px -15px rgba(0,0,0,0.35);max-height:90vh;overflow-y:auto;}
+  .modal h3{margin:0 0 4px;font-size:1.1rem;}
+  .modal .sub{color:var(--text-muted);font-size:.85rem;margin-bottom:16px;}
+  .modal-actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;}
+  textarea.field-input{min-height:70px;resize:vertical;}
+
+  .toast{
+    position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+    background:var(--navy-900);color:var(--white);padding:12px 22px;border-radius:10px;font-size:.85rem;
+    box-shadow:var(--shadow);z-index:80;
+  }
+  @media (max-width:480px){
+    .main{padding:18px 14px 50px;}
+    .modal{padding:20px 16px;}
+    .modal-actions{flex-direction:column;}
+    .modal-actions button{width:100%;}
+    .action-row button{min-width:100%;}
+    .toast{bottom:16px;left:14px;right:14px;transform:none;text-align:center;}
+  }
+</style>
+</head>
+<body>
+
+<div class="board-header">
+  <div class="board-brand">
+    <span class="board-dot"></span>
+    <div>
+      <div class="board-title">لوحة تحكم — حجز القاعات</div>
+      <div class="board-sub">للأدمن فقط</div>
+    </div>
+  </div>
+  <button class="icon-btn" id="logoutBtn" style="display:none;">تسجيل خروج</button>
+</div>
+
+<div class="login-wrap" id="loginScreen">
+  <div class="login-card">
+    <div class="login-eyebrow">دخول الأدمن</div>
+    <h2>لوحة التحكم</h2>
+    <p>هذي الصفحة مخصصة لمسؤول النظام فقط</p>
+    <div class="field">
+      <label>البريد الإلكتروني</label>
+      <input type="email" id="adminEmail" class="field-input" placeholder="admin@example.com">
+    </div>
+    <div class="field">
+      <label>كلمة المرور</label>
+      <input type="password" id="adminPassword" class="field-input" placeholder="••••••••">
+    </div>
+    <button class="primary-btn" id="loginBtn">دخول</button>
+    <div class="error-text" id="loginError" style="display:none;"></div>
+  </div>
+</div>
+
+<div class="main" id="mainScreen">
+  <div class="panel-card">
+    <h3>الحجوزات</h3>
+    <div class="panel-sub" id="countLine">إجمالي الحجوزات: 0</div>
+    <div class="action-row" style="margin-bottom:16px;">
+      <button class="btn-secondary" id="btnEmployees">إدارة الموظفين</button>
+      <button class="btn-secondary" id="btnExport">تصدير Excel</button>
+      <button class="btn-secondary" id="btnBackup">نسخة احتياطية JSON</button>
+      <button class="btn-secondary" id="btnCleanup">تنظيف القديم الآن</button>
+    </div>
+    <div style="max-height:60vh;overflow-y:auto;" id="tableWrap"></div>
+  </div>
+</div>
+
+<div id="modalLayer"></div>
+<div id="toastLayer"></div>
+
+<script>
+(function(){
+  const firebaseConfig = {
+    apiKey: "AIzaSyBcsTg__8-w8qWIvCSCwrZAJ71Ho1eJ7K8",
+    authDomain: "room-booking-dc139.firebaseapp.com",
+    databaseURL: "https://room-booking-dc139-default-rtdb.firebaseio.com",
+    projectId: "room-booking-dc139",
+    storageBucket: "room-booking-dc139.firebasestorage.app",
+    messagingSenderId: "828516558582",
+    appId: "1:828516558582:web:64a26295df6f6178f5aed7"
+  };
+  let auth=null, db=null, firebaseReady=false;
+  try{
+    firebase.initializeApp(firebaseConfig);
+    auth = firebase.auth();
+    db = firebase.database();
+    firebaseReady = true;
+  }catch(e){ console.error('Firebase init failed', e); }
+
+  const ROOMS = [
+    {id:'room1', name:'غرفة رقم 1', capacity:6},
+    {id:'room2', name:'غرفة رقم 2', capacity:10},
+    {id:'room3', name:'غرفة رقم 3', capacity:20},
+  ];
+  const RETENTION_DAYS = 30;
+
+  const bookingsRef = firebaseReady ? db.ref('bookings') : null;
+  const employeesRef = firebaseReady ? db.ref('employees') : null;
+  let bookings = [];
+  let pendingEdit = null;
+
+  function todayStr(){
+    const d = new Date();
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  }
+  function escapeHTML(str){
+    if(str===undefined||str===null) return '';
+    return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function toast(msg){
+    const el = document.createElement('div');
+    el.className='toast';
+    el.textContent=msg;
+    document.getElementById('toastLayer').appendChild(el);
+    setTimeout(()=>el.remove(), 2600);
+  }
+  function closeModal(){ document.getElementById('modalLayer').innerHTML=''; pendingEdit=null; }
+  function bookingsObjToArray(obj){
+    if(!obj) return [];
+    return Object.keys(obj).map(key => ({...obj[key], id:key}));
+  }
+  async function loadBookings(){
+    if(!firebaseReady){ bookings=[]; toast('تعذر الاتصال بقاعدة البيانات'); return; }
+    try{
+      const snap = await bookingsRef.once('value');
+      bookings = bookingsObjToArray(snap.val());
+    }catch(e){ bookings=[]; toast('تعذر تحميل الحجوزات'); }
+  }
+
+  // ---------- Login ----------
+  document.getElementById('loginBtn').addEventListener('click', doLogin);
+  document.getElementById('adminPassword').addEventListener('keydown', e=>{ if(e.key==='Enter') doLogin(); });
+  async function doLogin(){
+    if(!firebaseReady){ toast('تعذر الاتصال بـ Firebase'); return; }
+    const email = document.getElementById('adminEmail').value.trim();
+    const pass = document.getElementById('adminPassword').value;
+    const err = document.getElementById('loginError');
+    const btn = document.getElementById('loginBtn');
+    btn.disabled=true; btn.textContent='جارٍ الدخول...';
+    try{
+      await auth.signInWithEmailAndPassword(email, pass);
+    }catch(e){
+      err.textContent='البريد أو كلمة المرور غير صحيحة';
+      err.style.display='block';
+      btn.disabled=false; btn.textContent='دخول';
+    }
+  }
+  document.getElementById('logoutBtn').addEventListener('click', async ()=>{
+    if(firebaseReady) await auth.signOut();
+  });
+  if(firebaseReady){
+    auth.onAuthStateChanged(async (user)=>{
+      if(user){
+        document.getElementById('loginScreen').style.display='none';
+        document.getElementById('mainScreen').style.display='block';
+        document.getElementById('logoutBtn').style.display='inline-flex';
+        await loadBookings();
+        await cleanupOldBookings(true);
+        renderTable();
+      }else{
+        document.getElementById('loginScreen').style.display='flex';
+        document.getElementById('mainScreen').style.display='none';
+        document.getElementById('logoutBtn').style.display='none';
+      }
+    });
+  }
+
+  // ---------- Cleanup ----------
+  async function cleanupOldBookings(silent){
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - RETENTION_DAYS);
+    const cutoffKey = cutoff.getFullYear()+'-'+String(cutoff.getMonth()+1).padStart(2,'0')+'-'+String(cutoff.getDate()).padStart(2,'0');
+    const old = bookings.filter(b => b.date < cutoffKey);
+    if(!old.length){ if(!silent) toast('ما فيه حجوزات قديمة تحتاج تنظيف'); return; }
+    try{
+      await Promise.all(old.map(b => bookingsRef.child(b.id).remove()));
+      await loadBookings();
+      if(!silent) toast(`تم حذف ${old.length} حجز قديم`);
+    }catch(e){ if(!silent) toast('تعذر التنظيف'); }
+  }
+  document.getElementById('btnCleanup').addEventListener('click', async ()=>{
+    await cleanupOldBookings(false);
+    renderTable();
+  });
+
+  // ---------- Export ----------
+  document.getElementById('btnExport').addEventListener('click', ()=>{
+    if(!bookings.length){ toast('لا توجد حجوزات لتصديرها'); return; }
+    const rows = [...bookings]
+      .sort((a,b)=> (a.date+String(a.start).padStart(2,'0')).localeCompare(b.date+String(b.start).padStart(2,'0')))
+      .map(b => ({
+        'الغرفة': b.roomName, 'التاريخ': b.date,
+        'من الساعة': String(b.start).padStart(2,'0')+':00',
+        'إلى الساعة': String(b.end).padStart(2,'0')+':00',
+        'الاسم': b.name, 'الرقم الوظيفي': b.employeeId, 'القسم': b.dept||'',
+        'عدد الحضور': b.attendees, 'الغرض': b.purpose||'',
+        'تجاوز السعة': b.overCapacity?'نعم':'لا',
+        'تاريخ الإنشاء': b.createdAt ? new Date(b.createdAt).toLocaleString('ar-SA') : ''
+      }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = [{wch:14},{wch:12},{wch:10},{wch:10},{wch:18},{wch:14},{wch:16},{wch:10},{wch:24},{wch:12},{wch:20}];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'الحجوزات');
+    XLSX.writeFile(wb, 'حجوزات-القاعات-'+todayStr()+'.xlsx');
+  });
+  document.getElementById('btnBackup').addEventListener('click', ()=>{
+    if(!bookings.length){ toast('لا توجد بيانات لعمل نسخة احتياطية'); return; }
+    const blob = new Blob([JSON.stringify(bookings,null,2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href=url; a.download='نسخة-احتياطية-حجوزات-'+todayStr()+'.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+    toast('تم تنزيل النسخة الاحتياطية');
+  });
+
+  // ---------- Table ----------
+  function renderTable(){
+    const wrap = document.getElementById('tableWrap');
+    const sorted = [...bookings].sort((a,b)=> (a.date+String(a.start).padStart(2,'0')).localeCompare(b.date+String(b.start).padStart(2,'0')));
+    document.getElementById('countLine').textContent = 'إجمالي الحجوزات: '+bookings.length;
+    wrap.innerHTML = sorted.length ? `
+      <table class="admin-table">
+        <thead><tr><th>الغرفة</th><th>التاريخ</th><th>الوقت</th><th>الاسم</th><th>الحضور</th><th></th></tr></thead>
+        <tbody>
+          ${sorted.map(b=>`
+            <tr>
+              <td>${escapeHTML(b.roomName)}</td>
+              <td>${b.date}</td>
+              <td>${String(b.start).padStart(2,'0')}:00–${String(b.end).padStart(2,'0')}:00</td>
+              <td>${escapeHTML(b.name)}${b.overCapacity?' ⚠️':''}</td>
+              <td>${b.attendees}</td>
+              <td style="white-space:nowrap;"><button class="pill-edit" data-edit="${b.id}">تعديل</button><button class="pill-del" data-del="${b.id}">حذف</button></td>
+            </tr>`).join('')}
+        </tbody>
+      </table>` : `<div class="admin-empty">لا توجد حجوزات بعد</div>`;
+    wrap.querySelectorAll('[data-del]').forEach(btn=>{
+      btn.addEventListener('click', async ()=>{
+        try{ await bookingsRef.child(btn.getAttribute('data-del')).remove(); await loadBookings(); renderTable(); toast('تم حذف الحجز'); }
+        catch(e){ toast('تعذر الحذف'); }
+      });
+    });
+    wrap.querySelectorAll('[data-edit]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const b = bookings.find(x=>x.id===btn.getAttribute('data-edit'));
+        const room = ROOMS.find(r=>r.id===b.roomId);
+        if(b && room) openEditModal(room, b);
+      });
+    });
+  }
+
+  // ---------- Edit modal ----------
+  function openEditModal(room, booking){
+    pendingEdit = {room, booking};
+    const duration = booking.end - booking.start;
+    document.getElementById('modalLayer').innerHTML = `
+      <div class="overlay" id="editOverlay">
+        <div class="modal">
+          <h3>تعديل الحجز — ${escapeHTML(room.name)}</h3>
+          <div class="sub">${booking.date} · يبدأ الساعة ${String(booking.start).padStart(2,'0')}:00</div>
+          <div class="field">
+            <label>مدة الحجز (ساعات)</label>
+            <select class="field-input" id="editDuration">
+              <option value="1" ${duration===1?'selected':''}>ساعة واحدة</option>
+              <option value="2" ${duration===2?'selected':''}>ساعتان</option>
+              <option value="3" ${duration===3?'selected':''}>3 ساعات</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>عدد الحضور</label>
+            <input type="number" min="1" class="field-input" id="editAttendees" value="${booking.attendees}">
+          </div>
+          <div class="field">
+            <label>الغرض</label>
+            <textarea class="field-input" id="editPurpose">${escapeHTML(booking.purpose)}</textarea>
+          </div>
+          <div class="modal-actions">
+            <button class="btn-secondary" id="editCancel">إلغاء</button>
+            <button class="primary-btn" id="editSave" style="flex:1;">حفظ</button>
+          </div>
+        </div>
+      </div>`;
+    document.getElementById('editCancel').addEventListener('click', closeModal);
+    document.getElementById('editOverlay').addEventListener('click', e=>{ if(e.target.id==='editOverlay') closeModal(); });
+    document.getElementById('editSave').addEventListener('click', saveEdit);
+  }
+  async function saveEdit(){
+    const duration = parseInt(document.getElementById('editDuration').value);
+    const attendees = parseInt(document.getElementById('editAttendees').value)||1;
+    const purpose = document.getElementById('editPurpose').value.trim();
+    const {room, booking} = pendingEdit;
+    const end = booking.start + duration;
+    if(end > 18){ toast('لا يمكن أن يتجاوز نهاية الدوام (٦ مساءً)'); return; }
+    await loadBookings();
+    const conflict = bookings.some(b=> b.id!==booking.id && b.roomId===room.id && b.date===booking.date && booking.start < b.end && end > b.start);
+    if(conflict){ toast('يوجد تعارض مع حجز آخر بنفس الوقت'); return; }
+    try{
+      await bookingsRef.child(booking.id).update({end, attendees, purpose, overCapacity: attendees > room.capacity});
+      closeModal();
+      await loadBookings();
+      renderTable();
+      toast('تم حفظ التعديلات');
+    }catch(e){ toast('تعذر الحفظ'); }
+  }
+
+  // ---------- Employee management ----------
+  document.getElementById('btnEmployees').addEventListener('click', openEmployeeManager);
+  function openEmployeeManager(){
+    document.getElementById('modalLayer').innerHTML = `
+      <div class="overlay" id="empOverlay">
+        <div class="modal" style="max-width:520px;">
+          <h3>إدارة الموظفين المصرّح لهم</h3>
+          <div class="sub">فقط الموظفين بهذي القائمة يقدرون يسجّلون دخول لصفحة الحجز</div>
+          <div class="field"><label>الرقم الوظيفي</label><input type="text" id="empId" class="field-input" placeholder="مثال: 10452"></div>
+          <div class="field"><label>الاسم الكامل</label><input type="text" id="empName" class="field-input" placeholder="مثال: عبدالله المطيري"></div>
+          <div class="field"><label>القسم (اختياري)</label><input type="text" id="empDept" class="field-input" placeholder="مثال: تقنية المعلومات"></div>
+          <button class="primary-btn" id="empAddBtn">إضافة موظف</button>
+          <div class="error-text" id="empError" style="display:none;"></div>
+          <div style="max-height:35vh;overflow-y:auto;margin-top:16px;" id="empListWrap"></div>
+          <div class="modal-actions"><button class="btn-secondary" id="empClose" style="flex:1;">إغلاق</button></div>
+        </div>
+      </div>`;
+    document.getElementById('empClose').addEventListener('click', closeModal);
+    document.getElementById('empOverlay').addEventListener('click', e=>{ if(e.target.id==='empOverlay') closeModal(); });
+    document.getElementById('empAddBtn').addEventListener('click', async ()=>{
+      const id = document.getElementById('empId').value.trim();
+      const name = document.getElementById('empName').value.trim();
+      const dept = document.getElementById('empDept').value.trim();
+      const errEl = document.getElementById('empError');
+      if(!id || !name){ errEl.textContent='الرجاء تعبئة الرقم الوظيفي والاسم'; errEl.style.display='block'; return; }
+      errEl.style.display='none';
+      try{
+        await employeesRef.child(id).set({name, dept});
+        document.getElementById('empId').value=''; document.getElementById('empName').value=''; document.getElementById('empDept').value='';
+        toast('تمت إضافة الموظف');
+        renderEmployeeList();
+      }catch(e){ errEl.textContent='تعذر الإضافة'; errEl.style.display='block'; }
+    });
+    renderEmployeeList();
+  }
+  async function renderEmployeeList(){
+    const wrap = document.getElementById('empListWrap');
+    if(!wrap) return;
+    wrap.innerHTML = '<div class="admin-empty">جارٍ التحميل...</div>';
+    try{
+      const snap = await employeesRef.once('value');
+      const val = snap.val() || {};
+      const ids = Object.keys(val);
+      if(!ids.length){ wrap.innerHTML = '<div class="admin-empty">ما فيه موظفين مسجّلين بعد</div>'; return; }
+      wrap.innerHTML = `
+        <table class="admin-table">
+          <thead><tr><th>الرقم الوظيفي</th><th>الاسم</th><th>القسم</th><th></th></tr></thead>
+          <tbody>
+            ${ids.map(id=>`
+              <tr>
+                <td>${escapeHTML(id)}</td><td>${escapeHTML(val[id].name)}</td><td>${escapeHTML(val[id].dept||'')}</td>
+                <td><button class="pill-del" data-remove-emp="${escapeHTML(id)}">حذف</button></td>
+              </tr>`).join('')}
+          </tbody>
+        </table>`;
+      wrap.querySelectorAll('[data-remove-emp]').forEach(btn=>{
+        btn.addEventListener('click', async ()=>{
+          try{ await employeesRef.child(btn.getAttribute('data-remove-emp')).remove(); toast('تم حذف الموظف'); renderEmployeeList(); }
+          catch(e){ toast('تعذر الحذف'); }
+        });
+      });
+    }catch(e){ wrap.innerHTML = '<div class="admin-empty">تعذر تحميل القائمة</div>'; }
+  }
+
+})();
+</script>
+</body>
+</html>
