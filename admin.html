@@ -176,9 +176,10 @@
   }catch(e){ console.error('Firebase init failed', e); }
 
   const ROOMS = [
-    {id:'room1', name:'غرفة رقم 1', capacity:6},
-    {id:'room2', name:'غرفة رقم 2', capacity:10},
-    {id:'room3', name:'غرفة رقم 3', capacity:20},
+    {id:'room1', name:'غرفة 182', capacity:20},
+    {id:'room2', name:'غرفة 161', capacity:20},
+    {id:'room3', name:'غرفة 165', capacity:20},
+    {id:'room4', name:'فصل دراسي 92', capacity:20},
   ];
   const RETENTION_DAYS = 30;
 
@@ -243,7 +244,6 @@
         document.getElementById('mainScreen').style.display='block';
         document.getElementById('logoutBtn').style.display='inline-flex';
         await loadBookings();
-        await cleanupOldBookings(true);
         renderTable();
       }else{
         document.getElementById('loginScreen').style.display='flex';
